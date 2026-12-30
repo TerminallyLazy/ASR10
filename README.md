@@ -6,7 +6,7 @@ A standalone Qt instrument inspired by the keyboard Ensoniq ASR-10. It runs its 
 
 ## Play now
 
-**Apple Silicon Mac:** use the [macOS build or disk image](#apple-silicon-macos). **Linux:** run `./build/ASR10` from the project directory. You can also pass a file on the command line, for example `./build/ASR10 /path/to/session.asrbank`.
+**Apple Silicon Mac:** use the [local Mac builder](#apple-silicon-macos). **Linux:** run `./build/ASR10` from the project directory. You can also pass a file on the command line, for example `./build/ASR10 /path/to/session.asrbank`.
 
 On macOS, use **Command** instead of Ctrl for shortcuts, **Control+Command+F** for fullscreen, and **Fn/Globe** with the function keys if macOS uses them for media controls. **Command** on the instrument panel is a separate on-screen button.
 
@@ -69,21 +69,16 @@ Save a **bank** to keep instruments, sequences, effects and audio together; rend
 
 ### Apple Silicon macOS
 
-[Build and test](https://github.com/TerminallyLazy/ASR10/actions/workflows/build.yml) builds on an ARM64 macOS 15 runner and on Ubuntu. For a successful Mac job, download **ASR10-Apple-Silicon** from the run's **Artifacts** section while signed into GitHub. Unzip, run `shasum -a 256 -c ASR10-arm64.dmg.sha256` in that directory, open the DMG, and drag **ASR10.app** to **Applications**. The image targets macOS 15+ on Apple Silicon. It is ad-hoc signed for private testing, not Developer ID signed or notarized. macOS may block an app downloaded from the internet. Only open a build you trust; see [Apple's guidance](https://support.apple.com/en-us/102445). No Homebrew or Qt installation is needed to run a successfully packaged copy.
+Build on the Mac itself (macOS 15+ recommended). No GitHub Actions, cloud runner or GitHub login is needed with the **ASR10-Mac.zip** kit. The source stays on your Mac; the first setup needs internet access for dependencies.
 
-For a **local build**, use a native Apple Silicon terminal with current Xcode command line tools, CMake, Python 3.9+, and Qt 6.11+ for macOS including Qt Multimedia and Shader Tools. With Homebrew and the Qt SDK already installed, set `QT_ROOT_DIR` to your Qt kit (for example `$HOME/Qt/6.11.3/macos`):
+1. Transfer **ASR10-Mac.zip** to the Mac and double-click it to extract the whole folder. Do not run the builder by itself.
+2. Double-click **Build Mac.command**. If the Apple Command Line Tools or [Apple Silicon Homebrew](https://brew.sh/) are missing, follow the message in Terminal, finish setup and run the builder again.
+3. Review any missing packages (CMake, pkgconf, audio libraries and Qt). Type `y` and press Return to let Homebrew install them, or press Return alone to cancel.
+4. After compilation, tests and a UI startup check, Finder selects **build-mac/ASR10.app**. Double-click the app to play. On subsequent launches just open the app. Keep Homebrew and its libraries installed; this copy is for this Mac.
 
-```sh
-brew install pkgconf libsndfile libsamplerate rubberband
-cmake -S . -B build-mac -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_PREFIX_PATH="$QT_ROOT_DIR"
-cmake --build build-mac --parallel 4
-ctest --test-dir build-mac --output-on-failure
-open build-mac/ASR10.app
-# Optional: deploy a separate copy and create build-mac/ASR10-arm64.dmg
-cmake --build build-mac --target dmg
-```
+To run from Terminal instead, open Terminal in the extracted folder and run `bash "Build Mac.command"`. The build log is **build-mac/build.log**. If using an existing Qt 6.11+ macOS SDK with Multimedia and Shader Tools, run `QT_ROOT_DIR="$HOME/Qt/6.11.3/macos" bash "Build Mac.command"` with your own SDK path. If Homebrew Qt is older than 6.11, update the Qt packages before rebuilding.
 
-The DMG target stages the app, uses `macdeployqt` to bundle Qt, QML and linked libraries, audits their paths, verifies the signature, starts the staged UI with `--check` (no audio or MIDI devices) and verifies the disk image. Hosted tests do not establish real-device latency, recording or MIDI timing.
+**Optional portable image:** after the local build passes, run `cmake --build build-mac --target dmg` from the extracted folder with Python 3.9+ and `macdeployqt` available. This stages a separate app, audits bundled libraries, verifies the ad-hoc signature, checks UI startup and creates **build-mac/ASR10-arm64.dmg** and its SHA-256 checksum. The original app is left intact even if packaging fails. The image is not Developer ID signed or notarized; see [Apple's guidance](https://support.apple.com/en-us/102445). The automated checks do not test physical audio or MIDI devices.
 
 In **I/O**, select Core Audio devices and CoreMIDI sources/destinations, or use **ASR-10 In** and **ASR-10 Out** from a DAW. Microphone permission is requested on first external input use, not for playback or MAIN-OUT. After granting it, retry sampling or monitoring. If denied, review **System Settings → Privacy & Security → Microphone**. Test monitoring at low volume with headphones. To check MIDI, send notes and CC 70 from a separate MIDI application and monitor output on a different port to avoid feedback.
 
