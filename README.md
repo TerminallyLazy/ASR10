@@ -14,7 +14,7 @@ If an older copy is running, save your bank and any macros before closing it. Re
 
 1. Start with your listening level low. Check that the display shows **AUDIO** rather than **SILENT**. Choose devices in **I/O** if needed.
 2. Click the keyboard or press **A** for middle C. Use **1–8** to select an instrument. Shift-select or double-click instrument buttons to stack sounds.
-3. Open **Disk** to browse the 128 editable instruments in 16 groups of eight. These are original sounds, not Ensoniq factory disks.
+3. Open **Disk** and choose **Studio** (001–128), **808 / 909 / LinnDrum** (129–132) or **ASR-10 / Local** (133 onward). Double-click a sound to replace the selected track.
 4. To hear the sequencer, choose **Sequence → Demo**, then **F5** to play *Blue Hour*. **F6** stops or continues. Save your work before loading a different bank or a demo.
 
 | Keys | Action |
@@ -38,6 +38,18 @@ Use **F10** to hide the software controls and **F11** to go fullscreen. Choose *
 - **Performance presets:** hold **Command** and press **Instrument**, release Command, choose 1–8 with the arrows and press Enter to store. Use **Load + Instrument** to recall. Holding Command or Load and pressing a track is a shortcut. With Load steady, the panel's numbered **page** buttons 1–8 recall presets; computer keys `1`–`8` still select tracks. A native bank keeps the presets, including track priority, mix, ranges, transpose, patch mode, volume, MIDI channel, program, pressure and status. Recall can send program and volume changes.
 - **Locate:** press **Edit**, then **Seq•Song**. Right selects the bar; Right again selects the beat. In a song with steps, use Right to select the step instead. Up/down or Data Entry sets the destination; **Enter** locates. **F6** continues from there; **F5** starts at the beginning. Set the song's outgoing MIDI number in **Song**, or select the song and go to **Command → Seq•Song → Sequencer Information → Enter → Left**.
 - **MIDI:** OMNI listens on all channels, POLY on the base channel and MULTI uses each track's input assignment. MONO A uses the selected stack across eight channels starting at the base channel; MONO B uses the track assignments. In either MONO mode the channel just below the base carries global controllers (16 if the base is 1).
+
+## Drum machines and factory sounds
+
+**129 TR-808 KIT**, **130 TR-909 KIT** and **131 LINNDRUM LM2** contain 77 individual drum hits. Try **A** for kick, **S** for snare, **E** for clap, **T** for closed hat and **U** for open hat. **132 808 BASS** plays the long 808 kick chromatically; try MIDI 31–48. See the [key map, sources and recording credits](docs/Sounds.md).
+
+The ASR-10 was a sampler. [Ensoniq's in-box listing](https://web.archive.org/web/19971009074237/http://www.ensoniq.com/html/asrbox.htm) describes **30 sampled instruments on eight high-density floppies**, not a playable preset ROM. The recordings are separate from the application and repository. To use your own instruments:
+
+1. **Disk → Open / mount** a copy of an Ensoniq disk, then load an instrument. Use **Disk → Write → Instrument** to save an editable `.asri` copy. Existing `.efa` and `.efe` instruments work directly.
+2. Put the individual files in `ASR10 Sounds` next to the `ASR10` executable or `ASR10.app`, or in your Music folder (`~/Music/ASR10 Sounds`) if there is no adjacent folder. The adjacent folder takes priority.
+3. Relaunch, eject any mounted image, and choose **Disk → ASR-10 / Local**. Files are listed by filename. An optional prefix such as `001_` sets the sort order without appearing in the browser. Only the selected instrument loads into sample RAM.
+
+See the [eight-disk inventory and import limitations](docs/Sounds.md#ensoniq-asr-10-in-box-instruments). A saved bank includes its samples; keep banks with private recordings private too.
 
 ## Browse an Ensoniq image
 
@@ -105,4 +117,4 @@ Checks cover playing and routing, glide and pedal behavior, mono-channel control
 
 The supplied **Ensoniq ASR-10 Musician's Manual** is the reference for the panel, operating procedures and limits. The PDF is not redistributed here. See the [source audit and compatibility notes](docs/Fidelity.md) for page references, online sources, MIDI numbering, storage limits and what the tests establish.
 
-This is an independent playable implementation, not firmware emulation. The sound library and DSP are original; the panel is drawn in code, without bundling the reference photos. No proprietary firmware, factory recordings, physical floppy/SCSI subsystem or DI-10 hardware is included. Exact sound, timing, peripheral behavior and interchange with a hardware unit have not been verified.
+This is an independent playable implementation, not firmware emulation. The 128 studio sounds and DSP are original; the panel is drawn in code, without bundling the reference photos. No proprietary firmware, Ensoniq factory recordings, physical floppy/SCSI subsystem or DI-10 hardware is bundled. Exact sound, timing, peripheral behavior and interchange with a hardware unit have not been verified.

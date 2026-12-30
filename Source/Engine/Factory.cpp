@@ -1,4 +1,10 @@
 #include "Bank.h"
+#include "Storage/BankFile.h"
+#include "Storage/Ensoniq.h"
+#include <QCoreApplication>
+#include <QDir>
+#include <QStandardPaths>
+#include <stdexcept>
 #include <random>
 
 namespace asr {
@@ -114,15 +120,49 @@ Wave tone(const Patch &p,int root,int variant, NoiseGen &noise) {
     if(m==6||m==11) { w[Vibrato]=5; w[LfoDelay]=250; }
     return w;
 }
+
+// Only enumerate filenames at startup. Sample memory is charged on load,
+// and the original 128 studio numbers stay independent of installed sounds.
+constexpr int studioCount=std::size(patches)*std::size(variants);
+struct Library {
+    QStringList names;
+    QFileInfoList files;
+    int localStart=0;
+    Library() {
+        for(auto name:variants) for(auto &p:patches)
+            names.append(*name?QString(p.name).left(6).trimmed()+" "+name:QString(p.name));
+        files=QDir(":/share/sounds").entryInfoList({"*.asri"},QDir::Files,QDir::Name);
+        localStart=studioCount+files.size();
+        QDir dir(QCoreApplication::applicationDirPath());
+#ifdef Q_OS_MACOS
+        if(dir.dirName()=="MacOS") dir.cd("../../..");
+#endif
+        QDir local(dir.filePath("ASR10 Sounds"));
+        if(!local.exists()) local=QDir(QStandardPaths::writableLocation(QStandardPaths::MusicLocation)+"/ASR10 Sounds");
+        files+=local.entryInfoList({"*.asri","*.efa","*.efe"},QDir::Files|QDir::Readable,QDir::Name|QDir::IgnoreCase).mid(0,999-localStart);
+        for(const auto &f:std::as_const(files)) {
+            auto title=f.completeBaseName();
+            if(title.size()>4&&title[3]=='_'&&title.left(3).toInt()>0) title.remove(0,4);
+            names.append(title);
+        }
+    }
+};
+const Library &library() { static const Library catalog; return catalog; }
 }
-QStringList factoryNames() {
-    QStringList result;
-    for(auto name:variants) for(auto &p:patches) result.append(*name?QString(p.name).left(6).trimmed()+" "+name:QString(p.name));
-    return result;
-}
+QStringList factoryNames() { return library().names; }
+int localSoundStart() { return library().localStart; }
 InstrumentData factoryInstrument(int index) {
-    index=wrap(index,128); const auto &p=patches[index%16]; const int variation=index/16;
-    InstrumentData inst; inst.name=factoryNames()[index]; inst[Program]=index;
+    const auto &catalog=library();
+    if(index>=studioCount&&index<catalog.names.size()) {
+        const auto &file=catalog.files.at(index-studioCount);
+        auto data=BankFile::read(file.filePath(),32*1024*1024);
+        if(file.suffix().toLower()!="asri") return Ensoniq::decode(data);
+        Bank b;
+        if(BankFile::decode(data,b)!=BankFile::InstrumentFile) throw std::runtime_error("Not an instrument file");
+        return b.instruments[0];
+    }
+    index=wrap(index,studioCount); const auto &p=patches[index%16]; const int variation=index/16;
+    InstrumentData inst; inst.name=catalog.names[index]; inst[Program]=index;
     inst.effect.load(variation==7?4:p.fx);
     NoiseGen noise; Layer layer; layer.name=inst.name;
     if(p.model==15) {

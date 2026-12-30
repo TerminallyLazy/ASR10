@@ -186,6 +186,7 @@ struct Bank : Values<Global> {
     void removeSequence(int index);
 };
 QStringList factoryNames();
+int localSoundStart();
 InstrumentData factoryInstrument(int index);
 Bank factoryBank();
 void addDemo(Bank &bank);

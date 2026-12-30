@@ -57,11 +57,89 @@ void parameters(Wave &w,Bytes &bytes,int start,bool read) {
         w.bounds();
     }
 }
+// Hardware instruments have a directory of aligned objects. A sequential
+// scan can hit obsolete copies, pitch tables and effects before the live data.
+int object(const Bytes &data,int id) {
+    need(id>=25&&id<=33+maxWaves);
+    int p=4*id,at=(u(data,p)<<12)|(u(data,p+2)<<4)|((u(data,p+3)&0xf0)<<16);
+    if(!at) return 0;
+    need(at>=0x290&&at<=data.size()-10&&(be(data,at+4)>>6)==id);
+    int n=length(data,at);
+    need(n<=data.size()-at&&(id<=32?n==224:n>=288&&n%2==0));
+    return at;
+}
+void hardwareParameters(Wave &w,const Bytes &d,int at,bool fixed) {
+    auto byte=[&](int offset){return u(d,at+offset);};
+    auto level=[&](int offset){return (byte(offset)*99+63)/127;};
+    w.set(Root,byte(170)); w.set(Fine,qRound(qint8(byte(182))*100./128));
+    // The drum pitch table plays every key at C4 before root-key tuning.
+    if(fixed) { w[KeyTrack]=0; w.set(Semitones,60-w[Root]); w[Bus]=2; }
+    int pan=byte(220);
+    w.set(Pan,pan==3||pan==4?0:qRound((pan-3.5)*99/3.5));
+    w.set(WsVolume,level(208)); w.set(Playback,byte(238));
+    for(int k=0;k<4;++k) {
+        quint32 address=0;
+        for(int j=0;j<4;++j) address=(address<<8)|byte(240+8*k+2*j);
+        w[Start+k]=int(address>>9)+(k%2);
+    }
+    w.bounds();
+    // Approximate Transwaves with whole-cycle wheel sweeps back through
+    // the frames preceding the stored sustain loop.
+    int span=w[LoopEnd]-w[LoopStart];
+    if(byte(284)==6&&w[Playback]>=2&&w[LoopStart]>=span) {
+        w[Start]=0; w[WaveMod]=Transwave; w[LoopSrc]=Wheel;
+        w.set(LoopAmt,-w[LoopStart]/span);
+    }
+    auto &amp=w.env[2];
+    for(int i=0;i<5;++i) {
+        amp.set(Soft0+i,level(128+6*i)); amp.set(Hard0+i,level(130+6*i));
+        amp.set(T1+i,byte(132+6*i));
+    }
+    amp.set(EnvMode,byte(168));
+}
+void indexedInstrument(InstrumentData &inst,const Bytes &data) {
+    std::array<Sample,maxWaves+1> samples;
+    int count=0,remaining=maxFrames;
+    for(int layer=0;layer<8;++layer) {
+        int at=object(data,25+layer); if(!at) continue;
+        inst.layers.resize(layer+1); auto &l=inst.layers[layer];
+        l.name=nameAt(data,at); l.set(VelLo,u(data,at+40)); l.set(VelHi,u(data,at+42));
+        auto mapped=[&](int key){return u(data,at+48+2*(key-21));};
+        for(int key=21;key<=108;) {
+            int lo=key,id=mapped(key++);
+            while(key<=108&&mapped(key)==id) ++key;
+            if(!id) continue;
+            need(++count<=maxWaves);
+            int ws=object(data,33+id); need(ws!=0);
+            // A 288-byte WaveSample is a new set of parameters pointing at
+            // another WaveSample's PCM, not an empty sample. Links can be forward.
+            int source=length(data,ws)==288?u(data,ws+34):id;
+            need(source>=1&&source<=maxWaves);
+            auto &sound=samples[source];
+            if(!sound.size()) {
+                int pcm=object(data,33+source); need(pcm!=0);
+                int n=(length(data,pcm)-288)/2; need(n>0&&n<=remaining); remaining-=n;
+                int period=u(data,pcm+272);
+                sound.rate=period==0?48000:period==1?highRate:qRound(625000./period);
+                sound.data.resize(n); qFromBigEndian<qint16>(data.constData()+pcm+288,n,sound.data.data());
+            }
+            Wave w; w.name=nameAt(data,ws); w.sound=sound; w[KeyLo]=lo; w[KeyHi]=key-1;
+            hardwareParameters(w,data,ws,u(data,at+44)==1); l.waves.append(std::move(w));
+        }
+    }
+    need(count>0,"No mapped WaveSamples in this instrument");
+    for(int i=0;i<4;++i) {
+        int mask=u(data,44+2*i)&((1<<inst.layers.size())-1);
+        inst.down[i]=mask&u(data,52); inst.up[i]=mask&u(data,54);
+    }
+}
 }
 InstrumentData Ensoniq::decode(const QByteArray &file) {
     int base=file.startsWith("\r\n")?512:0; need(file.size()>base+0x290&&file.size()<32*1024*1024);
     auto data=file.mid(base); InstrumentData inst; inst.name=nameAt(data,0);
     if(inst.name.isEmpty()) inst.name="SAMPLED INST";
+    // Workstation exports have no object directory; retain their linear layout.
+    if(data.mid(25*4,8*4)!=Bytes(8*4,0)) { indexedInstrument(inst,data); return inst; }
     int offset=0x290; int count=0;
     while(offset+10<=data.size()&&count<127) {
         int n=length(data,offset); if(n==0) break;

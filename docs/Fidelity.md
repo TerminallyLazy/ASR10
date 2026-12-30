@@ -41,4 +41,6 @@ Raw volumes are opened read-only and read by sector. The maximum is 2²⁴ × 51
 
 `tests/instrument.cpp` exercises live internal resampling, UI navigation, the software voice engine, native persistence and MIDI event handling. The disk fixture creates a temporary 12,000-sector image with nested folders, sparse slots, a fragmented instrument ending at the last sector, three bank record types, a bad copy and circular paths. It checks panel and MIDI selection, undo and failed loads. These are synthetic cases, not tests on commercial media. The [README](../README.md#build-and-check) gives the test command.
 
-No original hardware, external MIDI loopback, OEM library, physical disk drive or firmware was used to validate the results. DSP sound, timing, all parameter conversions and full manual coverage remain unverified.
+The [sampled library](Sounds.md) tests render the drum keys and aliases, check hat choking and reload native instrument saves. A synthetic indexed instrument checks a linked sample, a sparse layer, loop addresses, PCM, rate and malformed references. With the separate 30-file in-box set installed in disk order, run `ASR_TEST_INBOX=1 ctest --test-dir build --output-on-failure` to also render middle C and verify native saves for each local instrument.
+
+No original hardware, external MIDI loopback, physical disk drive or firmware was used to validate the results. DSP sound, timing, all parameter conversions and full manual coverage remain unverified.

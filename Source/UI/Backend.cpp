@@ -402,7 +402,7 @@ QVariantMap Backend::info() const {
     for(auto &c:q.tape[std::max(0,audioSide)].clips) clips<<QString("%1  ·  %2 s").arg(c.name).arg(c.sound.size()/double(c.sound.rate),0,'f',2);
     Event e=q.events.value(selectedEvent);
     return {{"active",bank.active},{"selected",bank.selected},{"stacked",bank.priority.stacked},{"mode",int(mode)},{"page",page},{"field",field},{"cmd",commandIndex},
-        {"bank",bank.name},{"instrument",i.name},{"tracks",tracks},{"libraryIndex",libIndex},{"mounted",bool(disk)},
+        {"bank",bank.name},{"instrument",i.name},{"tracks",tracks},{"libraryIndex",libIndex},{"localStart",localSoundStart()},{"mounted",bool(disk)},
         {"directory",disk?disk->volume()+" / "+folder.path():QString()},{"inFolder",!folder.trail.isEmpty()},
         {"fileType",disk?folder.files.at(libIndex).type:3},{"fileBlocks",disk?folder.files.at(libIndex).blocks:0},{"macros",locations},{"presets",presets},{"mix",strip},
         {"layers",layers},{"waves",waves},{"masks",mask},{"wave",wave},{"layer",layer},{"patch",patch},{"transfer",transferSlot},

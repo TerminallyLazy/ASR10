@@ -26,7 +26,7 @@ class InstrumentTest : public QObject {
     }
 private slots:
     void playAndRoute() {
-        auto b=factoryBank();QCOMPARE(factoryNames().size(),128);QVERIFY(b.bytes()<b.capacity());
+        auto b=factoryBank();QVERIFY(b.bytes()<b.capacity());
         auto r=std::make_unique<Renderer>(); r->prepare(b);
         r->command(b,{0x90,0,60,108,17});QVERIFY(render(*r,b,1200)>.01f);QVERIFY(r->state.keys[60]);
         r->command(b,{0xb0,0,64,127,17});r->command(b,{0x80,0,60,0,17});render(*r,b,16);QVERIFY(r->state.keys[60]);
@@ -51,6 +51,67 @@ private slots:
             }
             QVERIFY2(response>0,qPrintable(effects()[i-1]));
         }
+    }
+    void sampledLibrary() {
+        const auto names=factoryNames();
+        QCOMPARE(localSoundStart(),132);
+        QCOMPARE(names.mid(128,4),QStringList({"TR-808 KIT","TR-909 KIT","LINNDRUM LM2","808 BASS"}));
+        auto r=std::make_unique<Renderer>();
+        int end=localSoundStart();
+        if(qEnvironmentVariableIsSet("ASR_TEST_INBOX")) {
+            end+=30; QCOMPARE(names.size(),end);
+            QCOMPARE(names.at(132),QString("GRND PIANO 1")); QCOMPARE(names.last(),QString("ASR LEAD GTR"));
+        }
+        for(int n=128;n<end;++n) {
+            Bank b,copy; b.instruments[0]=factoryInstrument(n);
+            QCOMPARE(BankFile::decode(BankFile::encode(b,BankFile::InstrumentFile),copy),BankFile::InstrumentFile);
+            const auto &inst=copy.instruments[0];
+            QCOMPARE(inst.name,names[n]); QCOMPARE(copy.bytes(),b.bytes()); QVERIFY(copy.bytes()<=copy.capacity());
+            copy[Bypass]=1; r->prepare(copy);
+            auto strike=[&](int note){
+                r->pool.allOff(); r->command(copy,{0x90,0,note,105,17});
+                return render(*r,copy,16000);
+            };
+            QVERIFY2(strike(60)>.01f,qPrintable(inst.name));
+            if(n<131) {
+                QCOMPARE(inst.waveCount(),n==130?53:48);
+                for(const auto &l:inst.layers) for(const auto &w:l.waves) {
+                    QCOMPARE(w[Root],w[KeyLo]); QCOMPARE(w[KeyLo],w[KeyHi]);
+                    if(w[Root]==36||w[Root]==60) QCOMPARE(w.name,QString("KICK"));
+                    if(w[Root]==38||w[Root]==62) QCOMPARE(w.name,QString("SNARE"));
+                    if(w[Root]==46||w[Root]==70) QCOMPARE(w.name,QString("OPEN HAT"));
+                }
+                for(int note=35;note<=82;++note) QVERIFY2(strike(note)>.01f,qPrintable(inst.name+keyName(note)));
+                if(n==130) for(int note=84;note<=88;++note) QVERIFY(strike(note)>.01f);
+                r->pool.allOff(); r->command(copy,{0x90,0,46,105,17}); render(*r,copy,100);
+                r->command(copy,{0x80,0,46,0,17});
+                QVERIFY(render(*r,copy,1500)>.001f); // Short key taps retain the tail.
+                r->command(copy,{0x90,0,42,105,18}); QCOMPARE(r->pool.cost(),1); // Closed hat chokes open.
+            }
+        }
+    }
+    void indexedInstrument() {
+        // Non-contiguous layer, forward link, and PCM above the first MiB.
+        constexpr int layer=0x290,link=0x370,source=0x100490;
+        QByteArray data(source+304,0);
+        auto put=[&](int at,int v){data[at]=char(v>>8);data[at+1]=char(v);};
+        auto object=[&](int id,int at,int n){
+            data[4*id]=char(at>>12); data[4*id+2]=char(at>>4); data[4*id+3]=char((at>>16)&0xf0);
+            put(at,n<<4); put(at+4,id<<6);
+        };
+        object(26,layer,224);object(34,link,288);object(35,source,304);
+        data[44]=data[52]=2; data[layer+40]=51; data[layer+42]=127;
+        data[layer+48+2*(60-21)]=1; data[layer+48+2*(61-21)]=2;
+        data[link+34]=2; data[link+170]=60; data[link+182]=char(-32);
+        data[link+238]=2; data[link+252]=14; data[link+260]=4; data[link+268]=12;
+        data[source+272]=14; put(source+288,-789);
+        const auto inst=Ensoniq::decode(data); QCOMPARE(inst.layers.size(),2); QCOMPARE(inst.down[0],2);
+        const auto &l=inst.layers[1]; QCOMPARE(l[VelLo],51); QCOMPARE(l.waves.size(),2);
+        const auto &w=l.waves[0]; QCOMPARE(w[KeyLo],60); QCOMPARE(w[KeyHi],60); QCOMPARE(w[Fine],-25);
+        QCOMPARE(w[LoopStart],2); QCOMPARE(w[LoopEnd],7); QCOMPARE(w[End],8); QCOMPARE(w.sound.rate,44643);
+        QCOMPARE(w.sound.data[0],-789); QCOMPARE(w.sound.data.constData(),l.waves[1].sound.data.constData());
+        data[link+34]=1; QVERIFY_THROWS_EXCEPTION(std::runtime_error,Ensoniq::decode(data));
+        data[link+34]=2; data.chop(1); QVERIFY_THROWS_EXCEPTION(std::runtime_error,Ensoniq::decode(data));
     }
     void glideAndPedal() {
         auto b=factoryBank(); auto &l=b.instruments[0].layers[0];
@@ -388,6 +449,14 @@ private slots:
             }
             if(name=="Song") {click("addStep");QCOMPARE(b.bank.song.steps.size(),1);}
             if(name=="Mixer") screenshot(w,"mixer-view");
+            if(name=="Disk") {
+                click("drumSounds");click("librarySound129");QCOMPARE(b.info()["libraryIndex"].toInt(),129);
+                b.run("sound",129);QCOMPARE(b.instrument().name,QString("TR-909 KIT"));
+                if(qEnvironmentVariableIsSet("ASR_TEST_INBOX")) {
+                    click("localSounds");click("librarySound132");b.run("sound",132);
+                    QCOMPARE(b.instrument().name,QString("GRND PIANO 1"));
+                }
+            }
         }
         b.run("rename",0);QTest::qWait(25);QTest::keyClick(w,Qt::Key_A);QTest::keyClick(w,Qt::Key_Return);QCOMPARE(b.bank.name,"A");
         qApp->removeEventFilter(&b);
