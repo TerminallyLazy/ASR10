@@ -1,5 +1,9 @@
 #include "Backend.h"
 #include <QDateTime>
+#ifdef Q_OS_MACOS
+#include <QCoreApplication>
+#include <QPermissions>
+#endif
 #include <stdexcept>
 namespace asr {
 void Backend::note(int src,int n,int velocity,int mask) {
@@ -331,6 +335,25 @@ void Backend::refresh() {
 bool Backend::ensureInput() {
     if(bank[SourceMode]==2||engine.listening()) return true;
     if(!devices) return false;
+#ifdef Q_OS_MACOS
+    // Never prompt at launch or for MAIN-OUT. Permission is asynchronous; do
+    // not start recording unexpectedly if the user has since changed context.
+    const QMicrophonePermission mic;
+    auto status=QCoreApplication::instance()->checkPermission(mic);
+    if(status==Qt::PermissionStatus::Undetermined) {
+        if(requestingInput) return false;
+        requestingInput=true;
+        QCoreApplication::instance()->requestPermission(mic,this,[this](const QPermission &result){
+            requestingInput=false;refreshDevices();
+            if(result.status()==Qt::PermissionStatus::Granted) tell(tr("Input allowed — retry sampling or monitoring"),6000);
+            else fail(tr("Allow ASR10 in System Settings → Privacy & Security → Microphone"));
+        });
+        return false;
+    }
+    if(status==Qt::PermissionStatus::Denied) {
+        fail(tr("Allow ASR10 in System Settings → Privacy & Security → Microphone"));return false;
+    }
+#endif
     auto error=engine.startInput(inDevice-1); if(!error.isEmpty()) {fail(error); return false;}
     return true;
 }

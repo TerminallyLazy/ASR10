@@ -98,6 +98,8 @@ void MidiFile::decode(QByteArray data,Bank &b,QString name) {
     b.current=b.sequences.size(); b.sequences.append(q); b.songMode=song;
     if(song) { extra.v=q.v; extra.name=q.name; extra.steps.append({b.current,1,0}); b.song=extra; }
 }
+#ifndef Q_OS_MACOS
+MidiPort::MidiPort()=default;
 MidiPort::~MidiPort() {
     qDeleteAll(inputs); if(handle) snd_seq_close(handle);
 }
@@ -182,4 +184,5 @@ void MidiPort::sysex(QByteArray data) {
     snd_seq_event_t e{}; snd_seq_ev_set_source(&e,port); snd_seq_ev_set_subs(&e); snd_seq_ev_set_direct(&e); snd_seq_ev_set_sysex(&e,data.size(),data.data());
     if(snd_seq_event_output_direct(handle,&e)<0) throw std::runtime_error("MIDI transfer failed");
 }
+#endif
 }

@@ -23,7 +23,7 @@ Button {
     }
     ToolTip.visible: hovered && tip !== ""
     ToolTip.delay: 550
-    ToolTip.text: tip
+    ToolTip.text: Qt.platform.os==="osx" ? tip.replace(/Ctrl\+/g,"⌘+") : tip
     contentItem: Text {
         id: label
         text: key.text

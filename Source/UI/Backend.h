@@ -93,6 +93,7 @@ public:
     Q_INVOKABLE void saveFile(QString kind,QString path);
     Q_INVOKABLE void acceptQuestion(bool yes);
     Q_INVOKABLE void filePath(QString kind,QString path);
+    Q_INVOKABLE void fileChosen(QUrl url);
     Q_INVOKABLE void eventEdit(int index,int tick,int note,int duration,int velocity);
     Q_INVOKABLE void region(int left,int right);
     Q_INVOKABLE void blockKeys(bool blocked);
@@ -106,6 +107,7 @@ signals:
     void ask(QString text);
     void askName(QString kind,QString current);
     void manualPath(QString kind,QString suggestion);
+    void nativeDialog(QString title,QUrl folder,QString suggested);
     void exitReady();
 private:
     MidiPort midi;
@@ -221,7 +223,11 @@ private:
     void updateButtons();
     bool changeFile=false;
     QString pendingKind,suggestion;
+#ifdef Q_OS_MACOS
+    bool requestingInput=false;
+#else
 private slots:
     void portalResult(uint response,const QVariantMap &results);
+#endif
 };
 }

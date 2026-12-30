@@ -141,14 +141,14 @@ Sheet {
                 [qsTr("SEQUENCE"),qsTr("F7 arms record, F5 plays from the top. F6 stops or continues, Shift+F6 rewinds. Compare takes with ← → and accept with Return. Or turn on Step input and play a chord. Drag notes directly in Sequence, Shift for fine positioning.")],
                 [qsTr("ARRANGE"),qsTr("Song builds a chain of sequences with repeats and per-step mutes. Turn on Song mode to hear it and record overlay tracks. Audio A / B capture or import clips. Use Disk → Stereo mix or export the separate main and aux pairs.")],
                 [qsTr("SAVE"),qsTr("Ctrl+S saves a complete .asrbank, including samples, effects and songs. Ctrl+Shift+S saves a copy. Ctrl+O opens files; Ctrl+Z undoes an edit. Disk images and EFA interchange are experimental. Keep your original media backed up.")],
-                [qsTr("DEVICES"),qsTr("I/O selects audio and ALSA MIDI ports. F12 silences stuck voices. F10 toggles hardware view, F11 full screen. Ctrl+2 opens Edit, Ctrl+3 Sequence, Ctrl+4 Sample. This independent software instrument models the panel and sound; it does not run Ensoniq firmware.")]
+                [qsTr("DEVICES"),qsTr("I/O selects audio and MIDI ports. F12 silences stuck voices. F10 toggles hardware view, F11 full screen. Ctrl+2 opens Edit, Ctrl+3 Sequence, Ctrl+4 Sample. This independent software instrument models the panel and sound; it does not run Ensoniq firmware.")]
             ]
             delegate: Rectangle {
                 required property var modelData
                 width: (parent.width-(parent.columns-1)*parent.spacing)/parent.columns; height: 148
                 color: "#20262b"; radius: 6
                 Heading { text: modelData[0]; x: 15; y: 6 }
-                Caption { id: body; x: 15; y: 38; width: parent.width-30; text: modelData[1]; wrapMode: Text.Wrap; font.pixelSize: 13; font.weight: Font.Normal; color: "#c6cfd4"; lineHeight: 1.25 }
+                Caption { id: body; x: 15; y: 38; width: parent.width-30; text: Qt.platform.os==="osx" ? modelData[1].replace(/Ctrl\+/g,"⌘+") : modelData[1]; wrapMode: Text.Wrap; font.pixelSize: 13; font.weight: Font.Normal; color: "#c6cfd4"; lineHeight: 1.25 }
             }
         }
     }

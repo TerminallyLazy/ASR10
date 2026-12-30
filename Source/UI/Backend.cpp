@@ -14,6 +14,7 @@ Backend::Backend(bool enable,QObject *parent):QObject(parent),bank(factoryBank()
     noticeTimer.setSingleShot(true);
     connect(&noticeTimer,&QTimer::timeout,this,[this]{ toast.clear(); emit changed(); });
     connect(&midi,&MidiPort::received,this,&Backend::midiMessage);
+    connect(&midi,&MidiPort::overrun,this,[this]{panic();fail(tr("MIDI input overrun"));});
     connect(&midi,&MidiPort::exclusive,this,[this](const QByteArray &data){
         if(!sysExArm) return;
         if(sysExData.size()+data.size()<=bank.capacity()-bank.bytes()) sysExData+=data;

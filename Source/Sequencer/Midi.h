@@ -1,8 +1,10 @@
 #pragma once
 #include "Engine/AudioEngine.h"
 #include <QObject>
+#ifndef Q_OS_MACOS
 #include <QSocketNotifier>
 #include <alsa/asoundlib.h>
+#endif
 namespace asr {
 struct MidiFile {
     static QByteArray encode(const Bank &);
@@ -10,13 +12,19 @@ struct MidiFile {
 };
 class MidiPort : public QObject {
     Q_OBJECT
+#ifdef Q_OS_MACOS
+    struct Native;
+    std::unique_ptr<Native> native;
+#else
     snd_seq_t *handle=nullptr;
     int port=-1;
     QList<QSocketNotifier*> inputs;
     QList<QPair<int,int>> senders,receivers;
     QPair<int,int> src{-1,-1},dst{-1,-1};
     void readEvents();
+#endif
 public:
+    MidiPort();
     ~MidiPort() override;
     bool open();
     QStringList available(bool output);
@@ -26,5 +34,6 @@ public:
 signals:
     void received(int type,int channel,int a,int b);
     void exclusive(QByteArray bytes);
+    void overrun();
 };
 }

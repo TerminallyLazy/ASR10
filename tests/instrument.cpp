@@ -1,4 +1,5 @@
 #include "UI/Application.h"
+#include "Sequencer/MidiPacket.h"
 #include "Storage/BankFile.h"
 #include "Storage/Mixdown.h"
 #include <QQuickWindow>
@@ -96,6 +97,27 @@ private slots:
         panel.note(21,64,91);panel.lift(21);QCOMPARE(panel.bank.timeline().events.last().patch,2);
         panel.key(PatchRight,true);panel.key(PatchRight,false);panel.note(21,67,91);panel.lift(21);
         QCOMPARE(panel.bank.timeline().events.last().patch,0);
+    }
+    void midiPackets() {
+        QCOMPARE(MidiPacket::encode({0x90,3,60,100}).first,0x20933c64u);
+        QCOMPARE(MidiPacket::encode({0xf2,0,5,1}).first,0x10f20501u);
+        QCOMPARE(MidiPacket::encode({0x90,2,60,0}).decode().type,0x80);
+        for(Message m:QList<Message>{{0xb0,15,70,127},{0xc0,8,101},{0xe0,2,0,64},{0xd0,3,100},{0xf2,0,4,2},{0xf8},{0xfa},{0xfb},{0xfc}}) {
+            auto got=MidiPacket::encode(m).decode();
+            QCOMPARE(got.type,m.type);QCOMPARE(got.track,m.track);QCOMPARE(got.a,m.a);QCOMPARE(got.b,m.b);
+        }
+        auto bytes=QByteArray::fromHex("f07d0102030405060708090a0b0cf7f07d55f7");
+        QList<MidiPacket> packets;auto write=[&](MidiPacket p){packets.append(p);};
+        MidiPacket::writeExclusive(bytes,write);QCOMPARE(packets.size(),4);
+        QCOMPARE(packets[0].first,0x30167d01u);QCOMPARE(packets[0].second,0x02030405u);
+        QCOMPARE(packets[1].first,0x30260607u);QCOMPARE(packets[2].first,0x30310c00u);
+        QCOMPARE(packets[3].first,0x30027d55u);
+        QByteArray partial,received;
+        QVERIFY(packets[1].readExclusive(partial).isEmpty());
+        for(auto p:packets) received+=p.readExclusive(partial);
+        QCOMPARE(received,bytes);QVERIFY(partial.isEmpty());
+        QVERIFY_THROWS_EXCEPTION(std::runtime_error,MidiPacket::writeExclusive(bytes.chopped(1),write));
+        QCOMPARE(packets.size(),4);
     }
     void midiControlAndPosition() {
         Backend b(false); b.setValue(MidiMode,MidiPoly);

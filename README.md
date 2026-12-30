@@ -6,9 +6,11 @@ A standalone Qt instrument inspired by the keyboard Ensoniq ASR-10. It runs its 
 
 ## Play now
 
-Launch `/home/lazy/ASR10/build/ASR10` on this machine, or run `./build/ASR10` from the project directory. You can also pass a file on the command line, for example `./build/ASR10 /path/to/session.asrbank`.
+**Apple Silicon Mac:** use the [macOS build or disk image](#apple-silicon-macos). **Linux:** run `./build/ASR10` from the project directory. You can also pass a file on the command line, for example `./build/ASR10 /path/to/session.asrbank`.
 
-If an older copy is running, save your bank and any macros before closing it. Relaunch the executable above to pick up the new build.
+On macOS, use **Command** instead of Ctrl for shortcuts, **Control+Command+F** for fullscreen, and **Fn/Globe** with the function keys if macOS uses them for media controls. **Command** on the instrument panel is a separate on-screen button.
+
+If an older copy is running, save your bank and any macros before closing it. Relaunch the app to pick up the new build.
 
 1. Start with your listening level low. Check that the display shows **AUDIO** rather than **SILENT**. Choose devices in **I/O** if needed.
 2. Click the keyboard or press **A** for middle C. Use **1–8** to select an instrument. Shift-select or double-click instrument buttons to stack sounds.
@@ -65,7 +67,29 @@ Save a **bank** to keep instruments, sequences, effects and audio together; rend
 
 ## Build and check
 
-Linux build requirements: CMake 3.22+, a C++20 compiler, Qt 6.11+ (Core, Gui, Quick, QuickControls2, DBus, Concurrent, Multimedia and Test), pkg-config, ALSA, libsamplerate, libsndfile and Rubber Band development files.
+### Apple Silicon macOS
+
+[Build and test](https://github.com/TerminallyLazy/ASR10/actions/workflows/build.yml) builds on an ARM64 macOS 15 runner and on Ubuntu. For a successful Mac job, download **ASR10-Apple-Silicon** from the run's **Artifacts** section while signed into GitHub. Unzip, run `shasum -a 256 -c ASR10-arm64.dmg.sha256` in that directory, open the DMG, and drag **ASR10.app** to **Applications**. The image targets macOS 15+ on Apple Silicon. It is ad-hoc signed for private testing, not Developer ID signed or notarized. macOS may block an app downloaded from the internet. Only open a build you trust; see [Apple's guidance](https://support.apple.com/en-us/102445). No Homebrew or Qt installation is needed to run a successfully packaged copy.
+
+For a **local build**, use a native Apple Silicon terminal with current Xcode command line tools, CMake, Python 3.9+, and Qt 6.11+ for macOS including Qt Multimedia and Shader Tools. With Homebrew and the Qt SDK already installed, set `QT_ROOT_DIR` to your Qt kit (for example `$HOME/Qt/6.11.3/macos`):
+
+```sh
+brew install pkgconf libsndfile libsamplerate rubberband
+cmake -S . -B build-mac -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_PREFIX_PATH="$QT_ROOT_DIR"
+cmake --build build-mac --parallel 4
+ctest --test-dir build-mac --output-on-failure
+open build-mac/ASR10.app
+# Optional: deploy a separate copy and create build-mac/ASR10-arm64.dmg
+cmake --build build-mac --target dmg
+```
+
+The DMG target stages the app, uses `macdeployqt` to bundle Qt, QML and linked libraries, audits their paths, verifies the signature, starts the staged UI with `--check` (no audio or MIDI devices) and verifies the disk image. Hosted tests do not establish real-device latency, recording or MIDI timing.
+
+In **I/O**, select Core Audio devices and CoreMIDI sources/destinations, or use **ASR-10 In** and **ASR-10 Out** from a DAW. Microphone permission is requested on first external input use, not for playback or MAIN-OUT. After granting it, retry sampling or monitoring. If denied, review **System Settings → Privacy & Security → Microphone**. Test monitoring at low volume with headphones. To check MIDI, send notes and CC 70 from a separate MIDI application and monitor output on a different port to avoid feedback.
+
+### Linux
+
+Linux build requirements: CMake 3.22+, a C++20 compiler, Qt 6.11+ (Core, Gui, Quick, QuickControls2, Quick Dialogs, DBus, Concurrent, Multimedia and Test), pkg-config, ALSA, libsamplerate, libsndfile and Rubber Band development files.
 
 ```sh
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
@@ -73,7 +97,7 @@ cmake --build build -j4
 ./build/ASR10
 ```
 
-Run `ctest --test-dir build --output-on-failure` for the standard checks. The full local run also exercises live audio, capture and a recorded speech file. Start at low volume; substitute an existing mono WAV if the ALSA example is unavailable.
+Run `ctest --test-dir build --output-on-failure` for the standard checks, including the MIDI packet conversion used by the Mac backend. The full local run also exercises live audio, capture and a recorded speech file. Start at low volume; substitute an existing mono WAV if the ALSA example is unavailable.
 
 ```sh
 ASR_LIVE=1 ASR_CAPTURE=1 ASR_TEST_SAMPLE=/usr/share/sounds/alsa/Front_Center.wav \

@@ -1,10 +1,13 @@
 #include "Backend.h"
 #include "Storage/BankFile.h"
 #include "Storage/Mixdown.h"
+#include <QCoreApplication>
+#ifndef Q_OS_MACOS
 #include <QDBusConnection>
 #include <QDBusMessage>
 #include <QDBusPendingCallWatcher>
 #include <QDBusPendingReply>
+#endif
 #include <QDesktopServices>
 #include <QDir>
 #include <QFileInfo>
@@ -19,15 +22,22 @@ const QHash<QString,QString> suffix{{"bank","asrbank"},{"inst","asri"},{"seq","a
     {"midi","mid"},{"sample","wav"},{"bounce","wav"},{"main","wav"},{"aux1","wav"},{"aux2","wav"},{"aux3","wav"},{"clip","wav"},
     {"sysex","syx"},{"efa","efa"},{"floppy","eda"},{"diskCopy","img"},{"macros","asrm"}};
 const QHash<QString,BankFile::Kind> types{{"bank",BankFile::Full},{"inst",BankFile::InstrumentFile},{"seq",BankFile::SequenceFile},{"song",BankFile::SongFile},{"fx",BankFile::EffectsFile},{"global",BankFile::GlobalFile}};
+#ifndef Q_OS_MACOS
 const QString portal="org.freedesktop.portal.Desktop";
+#endif
 const QStringList disks{"eda","ede","img","dsk","gkh","edm","iso","hda"};
 const QStringList customs{"asrbank","asri","asrq","asrs","asrf","asrg"};
 }
 void Backend::file(QString op) {
     if(op=="manual") {
-        QString pdf="/home/lazy/.local/state/rex/uploads/6488-c1e5384ac78cfc11/01a2c477-80be-7809-a397-14f22cb9f157/35493a20-6266-4e38-8362-4f684d47ec3a/ensoniq_asr10_manual.pdf";
-        if(!QFileInfo::exists(pdf)) pdf=QDir::current().filePath("ensoniq_asr10_manual.pdf");
-        if(!QFileInfo::exists(pdf)||!QDesktopServices::openUrl(QUrl::fromLocalFile(pdf))) fail(tr("Manual not available; place ensoniq_asr10_manual.pdf beside the project"));
+        const QString name="ensoniq_asr10_manual.pdf";
+        const QStringList locations{QDir::currentPath(),QCoreApplication::applicationDirPath()+"/..",
+            QCoreApplication::applicationDirPath()+"/../../..",QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation)};
+        for(const auto &folder:locations) {
+            auto pdf=QDir(folder).filePath(name);
+            if(QFileInfo(pdf).isFile()&&QDesktopServices::openUrl(QUrl::fromLocalFile(pdf))) return;
+        }
+        fail(tr("Place ensoniq_asr10_manual.pdf in Documents or beside the project"));
         return;
     }
     if(op=="save"&&!lastPath.isEmpty()) { saveFile("bank",lastPath);return; }
@@ -39,13 +49,20 @@ void Backend::file(QString op) {
 }
 void Backend::chooseFile(QString op,QString suggested) {
     if(!pendingKind.isEmpty()) {tell(tr("A file dialog is already open"));return;}
+    if(!devices) {emit manualPath(op,suggested);return;}
     blockKeys(true); bool save=!suggested.isEmpty(); suggestion=suggested; pendingKind=op;
+    auto title=save?tr("Save %1").arg(op):tr("Open an instrument, bank, sequence or recording");
+#ifdef Q_OS_MACOS
+    QUrl folder;
+    if(op=="macros"&&!macroFile.isEmpty()) folder=QUrl::fromLocalFile(QFileInfo(macroFile).absolutePath());
+    emit nativeDialog(title,folder,suggested);
+#else
     auto connection=QDBusConnection::sessionBus();
     auto fallback=[this]{ auto kind=std::exchange(pendingKind,{}); blockKeys(false); if(!kind.isEmpty()) emit manualPath(kind,suggestion); };
-    if(!connection.isConnected()||!devices) {fallback();return;}
+    if(!connection.isConnected()) {fallback();return;}
     auto req=QDBusMessage::createMethodCall(portal,"/org/freedesktop/portal/desktop","org.freedesktop.portal.FileChooser",save?"SaveFile":"OpenFile");
     QVariantMap options; if(save) options["current_name"]=suggested;
-    req<<QString()<<(save?tr("Save %1").arg(op):tr("Open an instrument, bank, sequence or recording"))<<options;
+    req<<QString()<<title<<options;
     if(op=="macros"&&!macroFile.isEmpty()) {
         auto folder=QFile::encodeName(QFileInfo(macroFile).absolutePath());folder.append('\0');
         options["current_folder"]=folder;
@@ -55,10 +72,18 @@ void Backend::chooseFile(QString op,QString suggested) {
         QDBusPendingReply<QDBusObjectPath> reply=*w; w->deleteLater();
         if(reply.isError()||!connection.connect(portal,reply.value().path(),"org.freedesktop.portal.Request","Response",this,SLOT(portalResult(uint,QVariantMap)))) fallback();
     });
+#endif
 }
+#ifndef Q_OS_MACOS
 void Backend::portalResult(uint response,const QVariantMap &result) {
-    auto kind=std::exchange(pendingKind,{}); blockKeys(false);
-    if(!response&&!kind.isEmpty()) path(kind,QUrl(result.value("uris").toStringList().value(0)));
+    fileChosen(response?QUrl():QUrl(result.value("uris").toStringList().value(0)));
+}
+#endif
+void Backend::fileChosen(QUrl url) {
+    auto kind=std::exchange(pendingKind,{});
+    if(kind.isEmpty()) return;
+    blockKeys(false);
+    if(!url.isEmpty()) path(kind,url);
 }
 void Backend::path(QString op,QUrl url) {
     if(!url.isLocalFile()) {fail(tr("Pick a local file"));return;}

@@ -11,8 +11,10 @@ namespace asr {
 inline void initialize() {
     QCoreApplication::setApplicationName("ASR10");
     QGuiApplication::setApplicationDisplayName("ASR-10");
+#ifndef Q_OS_MACOS
     QGuiApplication::setDesktopFileName("asr10");
     QGuiApplication::setWindowIcon(QIcon(":/share/asr10.svg"));
+#endif
     QQuickStyle::setStyle("Basic");
     qmlRegisterUncreatableType<Backend>("ASR",1,0,"Workstation","Use the shared workstation");
     qmlRegisterType<Panel>("ASR",1,0,"Panel");

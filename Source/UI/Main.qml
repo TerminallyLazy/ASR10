@@ -1,6 +1,8 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import QtQuick.Dialogs as Native
+import QtCore as Core
 import ASR 1.0
 
 ApplicationWindow {
@@ -51,7 +53,20 @@ ApplicationWindow {
         function onAsk(text) { prompt.request("confirm",text,"","") }
         function onAskName(kind,current) { prompt.request("name",qsTr("Rename %1").arg(kind),kind,current) }
         function onManualPath(kind,suggestion) { prompt.request("path",suggestion ? qsTr("Save file as") : qsTr("Open local file"),kind,suggestion) }
+        function onNativeDialog(title,folder,suggested) {
+            chooser.title=title
+            chooser.fileMode=suggested ? Native.FileDialog.SaveFile : Native.FileDialog.OpenFile
+            chooser.currentFolder=folder.toString() ? folder : chooser.lastFolder
+            chooser.selectedFile=suggested ? chooser.currentFolder.toString().replace(/\/?$/, "/")+encodeURIComponent(suggested) : ""
+            chooser.open()
+        }
         function onExitReady() { desk.closeOK=true; Qt.callLater(desk.close) }
+    }
+    Native.FileDialog {
+        id: chooser
+        property url lastFolder: Core.StandardPaths.writableLocation(Core.StandardPaths.HomeLocation)
+        onAccepted: { lastFolder=currentFolder; backend.fileChosen(selectedFile) }
+        onRejected: backend.fileChosen("")
     }
     Shortcut { sequences: [StandardKey.Open]; enabled: !prompt.visible; onActivated: backend.file("open") }
     Shortcut { sequences: [StandardKey.Save]; enabled: !prompt.visible; onActivated: backend.file("save") }
@@ -66,6 +81,7 @@ ApplicationWindow {
         if (!desk.panelMode) desk.openTab("Panel")
         desk.hardware=!desk.hardware
     } }
+    Shortcut { sequence: "Ctrl+Meta+F"; enabled: Qt.platform.os === "osx"; onActivated: desk.visibility === Window.FullScreen ? desk.showNormal() : desk.showFullScreen() }
     Shortcut { sequence: "F11"; onActivated: desk.visibility === Window.FullScreen ? desk.showNormal() : desk.showFullScreen() }
     Item {
         id: focusBase
