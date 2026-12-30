@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=ASR-10
+Comment=Sampling keyboard and sequencing workstation
+Exec=ASR10 %f
+Icon=asr10
+Terminal=false
+Categories=AudioVideo;Audio;Midi;Sequencer;Music;
